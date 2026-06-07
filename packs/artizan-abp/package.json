@@ -1,0 +1,10 @@
+{
+  "version": "10.4.0",
+  "description": "Artizan Abp Vue",
+  "keywords": ["artizan", "abp", "vue", "artizan-abp-vue"],
+  "author": "Artizan Team",
+  "license": "ISC",
+  "workspaces": [
+    "vue/*"
+  ]
+}

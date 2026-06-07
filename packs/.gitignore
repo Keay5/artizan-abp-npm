@@ -1,0 +1,38 @@
+# Build outputs (构建产物)
+dist/
+*.d.ts
+*.js.map
+
+# Dependencies (依赖)
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Logs (日志)
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor directories and files (编辑器配置)
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment variables (环境变量)
+.env.local
+.env.*.local
+
+# Temporary files (临时文件)
+*.tmp
+*.temp
+.cache/

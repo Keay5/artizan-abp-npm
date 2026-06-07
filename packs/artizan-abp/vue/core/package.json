@@ -1,0 +1,38 @@
+{
+  "name": "@artizan-abp/vue.core",
+  "version": "10.4.0",
+  "description": "Artizan Abp Vue Core Package",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --dts --format esm,cjs --clean",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "artizan",
+    "abp",
+    "vue"
+  ],
+  "author": "Artizan Team",
+  "license": "ISC",
+  "peerDependencies": {
+    "vue": "^3.5.34",
+    "vue-router": "^4.6.4"
+  },
+  "dependencies": {
+    "axios": "^1.16.1",
+    "just-compare": "^2.3.0",
+    "lodash-es": "^4.18.1"
+  },
+  "devDependencies": {
+    "@types/lodash-es": "^4.17.12",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3"
+  }
+}
