@@ -173,6 +173,7 @@ import { useLocalizationService } from '../services/localization';
  *     <button>{{ commonTexts.cancel }}</button>
  *   </div>
  * </template>
+ *  @deprecated 该类已废弃，不再维护，请使用 {@link useLocalization} 组合式函数
  * ```
  */
 export function useI18n() {

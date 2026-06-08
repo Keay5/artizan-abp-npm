@@ -1,4 +1,4 @@
-import { computed, ComputedRef, ref, Ref, watch, watchEffect } from 'vue';
+import { computed, ComputedRef, reactive, ref, Ref, watch, watchEffect } from 'vue';
 import { useConfigStateService } from '../config-state/config-state.service';
 import { useSessionStateService } from '../session-state/session-state.service';
 import { interpolate } from '../../utils/strings/string-utils';
@@ -7,6 +7,7 @@ import type { ABP } from '../../models/common';
 import type { LocalizationWithDefault } from '../../models/localization';
 import type { 
   ApplicationConfigurationDto,
+  ApplicationLocalizationConfigurationDto,
   ApplicationLocalizationResourceDto 
 } from '../../proxy/volo/abp/asp-net-core/mvc/application-configurations/models';
 
@@ -103,7 +104,7 @@ export class LocalizationService {
    * 
    * @private
    */
-  private latestLang: string = this.sessionState.getLanguage();
+  private latestLang: Ref<string> = ref(this.sessionState.getLanguage());
 
   /**
    * UI 本地化资源映射表（响应式）
@@ -123,23 +124,26 @@ export class LocalizationService {
    * 
    * @private
    */
-  private readonly uiLocalizations: Ref<Map<string, Map<string, Record<string, string>>>> = ref(
+  private readonly uiLocalizations: Map<string, Map<string, Record<string, string>>> = reactive(
     new Map()
   );
 
   /**
-   * 合并后的本地化资源映射表（响应式）
+   * 本地化资源映射表（响应式）
    * 
-   * 【数据结构】
-   * Map<resourceName, Record<key, value>>
+   * 【设计说明】
+   * - 使用 reactive 而非 ref，确保 Map 内部变化能被追踪
+   * - key: 资源名称（如 'AbpAccount', 'Default'）
+   * - value: 该资源的所有键值对映射
    * 
-   * 【说明】
-   * - 由后端本地化和 UI 本地化合并而成
-   * - UI 本地化优先级高于后端本地化
+   * 【为什么用 reactive？】
+   * - ref(new Map()) 只能追踪 .value 的赋值，无法追踪 Map.set/delete
+   * - reactive(Map) 可以深度追踪 Map 内部的变化
+   * - 这样 computed(() => localizations.get(key)) 才能正确响应
    * 
    * @private
    */
-  private readonly localizations: Ref<Map<string, Record<string, string>>> = ref(new Map());
+  private readonly localizations = reactive(new Map<string, Record<string, string>>());
 
   /**
    * 区域设置注册函数（可选）
@@ -186,7 +190,7 @@ export class LocalizationService {
    * ```
    */
   get currentLang(): string {
-    return this.latestLang || this.sessionState.getLanguage();
+    return this.latestLang.value || this.sessionState.getLanguage();
   }
 
   /**
@@ -212,18 +216,30 @@ export class LocalizationService {
    * ```
    */
   get currentLang$(): ComputedRef<string> {
-    return computed(() => this.sessionState.getLanguage());
+    return computed(() => this.currentLang);
   }
 
   /**
-   * 监听语言变化事件
+   * 获取本地化数据（响应式）
    * 
    * 【功能说明】
-   * 返回一个 ComputedRef，可用于 watch 监听语言变化
+   * 返回本地化资源的响应式引用，用于追踪数据变化
+   * 
+   * @returns Map<string, Record<string, string>> - 响应式的本地化数据（reactive 对象）
+   */
+  get localizations$(): Map<string, Record<string, string>> {
+    return this.localizations;
+  }
+
+  /**
+   * 语言变化事件流（响应式）
+   * 
+   * 【功能说明】
+   * 返回一个 ComputedRef，用于 watch 监听语言变化
    * 
    * 【设计说明】
    * - 对应 Angular 版本的 languageChange$ Observable
-   * - 在语言切换完成后触发（包括资源加载和区域注册）
+   * - 直接复用 sessionState 的响应式方法，避免重复包装
    * 
    * @returns ComputedRef<string> - 响应式的语言值
    * 
@@ -241,21 +257,8 @@ export class LocalizationService {
    * ```
    */
   get languageChange$(): ComputedRef<string> {
-    // 创建一个响应式引用，用于手动触发语言变化通知
-    const languageChangeTrigger = ref(0);
-    
-    // 监听 sessionState 的语言变化
-    watch(
-      () => this.sessionState.getLanguage(),
-      () => {
-        languageChangeTrigger.value++;
-      }
-    );
-
-    return computed(() => {
-      languageChangeTrigger.value; // 追踪变化
-      return this.sessionState.getLanguage();
-    });
+    // ✅ 直接复用 sessionState 的响应式方法
+    return this.sessionState.getLanguage$();
   }
 
   // ---------------------------------------------------------------------------
@@ -263,47 +266,69 @@ export class LocalizationService {
   // ---------------------------------------------------------------------------
 
   /**
-   * 初始化本地化资源
+   * 初始化本地化监听
    * 
-   * 【执行流程】
-   * 1. 监听 UI 本地化贡献者的添加
-   * 2. 从 ConfigStateService 获取后端本地化资源
-   * 3. 合并 UI 和后端本地化（UI > Backend 优先级）
-   * 4. 更新响应式的 localizations 映射表
-   * 
-   * @private
+   * 【功能说明】
+   * 监听 ConfigState 中的本地化数据变化，合并 UI 和后端资源
    */
   private initLocalizationValues(): void {
-    // 监听 UI 本地化资源的添加
-    watch(
-      () => this.uiLocalizations.value,
-      (uiLocalizations) => {
-        this.mergeLocalizations(uiLocalizations);
-      },
-      { deep: true }
-    );
-
-    // 从 ConfigStateService 获取后端本地化资源
-    const legacyResources = this.configState.getDeep('localization.values') as 
-      Record<string, Record<string, string>> | undefined;
+    console.log('[ABP Localization Debug] 🔧 开始初始化本地化监听...');
     
-    const remoteLocalizations = this.configState.getDeep('localization.resources') as 
-      Record<string, ApplicationLocalizationResourceDto> | undefined;
+    // ✅ 关键修复：直接监听 getAll$()，确保能追踪到 patch 操作
+    const allConfig$ = this.configState.getAll$();
 
-    // 初始化合并
-    this.mergeLocalizations(this.uiLocalizations.value, legacyResources, remoteLocalizations);
+    console.log('[ABP Localization Debug] 📊 初始状态:', {
+      hasLocalization: !!allConfig$.localization,
+      uiLocSize: this.uiLocalizations.size || 0,
+    });
+
+    // 监听本地化配置变化
+    watch(
+      () => this.configState.getAll$().localization,
+      (newLocalization: ApplicationLocalizationConfigurationDto | undefined) => {
+        const legacyResources = newLocalization?.values;
+        const remoteLocalizations = newLocalization?.resources;
+
+        console.log('[ABP Localization Debug] 🔄 Watch 触发 - localization 变化:', {
+          hasLegacy: !!legacyResources,
+          hasRemote: !!remoteLocalizations,
+          legacyKeys: legacyResources ? Object.keys(legacyResources).slice(0, 3) : [],
+          remoteKeys: remoteLocalizations ? Object.keys(remoteLocalizations).slice(0, 3) : [],
+          uiLocCount: this.uiLocalizations.size || 0,
+        });
+
+        // ✅ 空值保护：只有当至少有一个数据源有值时才合并
+        if (!legacyResources && !remoteLocalizations && this.uiLocalizations.size === 0) {
+          console.log('[ABP Localization Debug] ⚠️ 所有数据源都为空，跳过合并');
+          return;
+        }
+
+        // 合并 UI 和后端本地化
+        this.mergeLocalizations(
+          this.uiLocalizations,
+          legacyResources,
+          remoteLocalizations
+        );
+        
+        console.log('[ABP Localization Debug] ✅ 合并完成:', {
+          totalResources: this.localizations.size,
+          resourceKeys: Array.from(this.localizations.keys()).slice(0, 5),
+        });
+      },
+      { deep: true, immediate: true }
+    );
+    
+    console.log('[ABP Localization Debug] ✅ 本地化监听设置完成');
   }
 
   /**
    * 合并本地化资源
    * 
    * 【功能说明】
-   * 将 UI 本地化、后端遗留资源和远程资源合并为一个映射表
+   * 将 UI 贡献的本地化和后端返回的本地化合并
+   * 优先级：UI > Backend Remote > Backend Legacy
    * 
-   * 【优先级】
-   * UI 本地化 > 后端远程资源 > 后端遗留资源
-   * 
-   * @param uiLocalizations - UI 本地化资源映射表
+   * @param uiLocalizations - UI 本地化资源映射表 (Culture -> ResourceName -> Texts)
    * @param legacyResources - 后端遗留资源（旧格式）
    * @param remoteLocalizations - 后端远程资源（新格式）
    * @private
@@ -316,34 +341,67 @@ export class LocalizationService {
     const currentLang = this.sessionState.getLanguage();
     
     // 获取当前语言的 UI 本地化资源
-    const uiResources = uiLocalizations.get(currentLang);
+    const uiResources = uiLocalizations.get(currentLang) || new Map();
 
-    // 合并后端资源
-    let backendResources: Record<string, Record<string, string>> = {};
-    
-    if (remoteLocalizations) {
-      backendResources = combineLegacyAndNewResources(legacyResources || {}, remoteLocalizations);
-    } else if (legacyResources) {
-      backendResources = legacyResources;
-    }
-
-    // 合并 UI 和后端资源（UI > Backend）
-    const merged = new Map<string, Record<string, string>>();
-
-    // 先添加后端资源
-    Object.entries(backendResources).forEach(([resourceName, texts]) => {
-      merged.set(resourceName, { ...texts });
+    console.log('[ABP Localization Debug] 🔄 开始合并本地化资源...', {
+      lang: currentLang,
+      uiSize: uiResources.size,
+      hasLegacy: !!legacyResources,
+      hasRemote: !!remoteLocalizations,
     });
 
-    // 再添加 UI 资源（覆盖后端）
-    if (uiResources) {
-      uiResources.forEach((texts, resourceName) => {
-        const existing = merged.get(resourceName) || {};
-        merged.set(resourceName, { ...existing, ...texts });
+    const merged = new Map<string, Record<string, string>>();
+
+    // 1. 合并后端 Legacy 格式（values）
+    if (legacyResources) {
+      console.log('[ABP Localization Debug] 📦 处理 Legacy 格式:', {
+        resourceCount: Object.keys(legacyResources).length,
+        sampleKeys: Object.keys(legacyResources).slice(0, 3),
       });
+
+      for (const [resourceName, values] of Object.entries(legacyResources)) {
+        merged.set(resourceName, { ...values });
+      }
     }
 
-    this.localizations.value = merged;
+    // 2. 合并后端 Remote 格式（resources）
+    if (remoteLocalizations) {
+      console.log('[ABP Localization Debug] 📦 处理 Remote 格式:', {
+        resourceCount: Object.keys(remoteLocalizations).length,
+        sampleKeys: Object.keys(remoteLocalizations).slice(0, 3),
+      });
+
+      for (const [resourceName, resource] of Object.entries(remoteLocalizations)) {
+        const existing = merged.get(resourceName) || {};
+        // Remote resources usually contain base resource merging logic already or are the primary source
+        // We merge them on top of legacy if both exist, or just set them.
+        const texts = resource.texts || {};
+        merged.set(resourceName, { ...existing, ...texts });
+      }
+    }
+
+    // 3. 合并 UI 贡献的本地化（最高优先级）
+    console.log('[ABP Localization Debug] 📦 处理 UI 贡献:', {
+      uiResourceCount: uiResources.size,
+      uiSampleKeys: Array.from(uiResources.keys()).slice(0, 3),
+    });
+
+    uiResources.forEach((texts, resourceName) => {
+      const existing = merged.get(resourceName) || {};
+      // UI overrides backend
+      merged.set(resourceName, { ...texts, ...existing }); 
+    });
+
+    // ✅ 更新 reactive Map
+    this.localizations.clear();
+    merged.forEach((value, key) => {
+      this.localizations.set(key, value);
+    });
+
+    console.log('[ABP Localization Debug] ✅ 合并完成:', {
+      totalResources: this.localizations.size,
+      finalKeys: Array.from(this.localizations.keys()).slice(0, 5),
+    });
   }
 
   /**
@@ -361,13 +419,13 @@ export class LocalizationService {
   private listenToSetLanguage(): void {
     watch(
       () => this.sessionState.getLanguage(),
-      async (newLang, oldLang) => {
+      async (newLang: string, _oldLang: string) => {
         // 检查语言是否真的改变了
         const configCulture = this.configState.getDeep('localization.currentCulture.cultureName');
         if (configCulture === newLang) {
           return;
         }
-
+        
         try {
           // 刷新本地化资源
           await this.configState.refreshLocalization(newLang);
@@ -378,7 +436,7 @@ export class LocalizationService {
           }
 
           // 更新最新语言
-          this.latestLang = newLang;
+          this.latestLang.value = newLang;
 
           // languageChange$ 会自动触发（通过 watch）
         } catch (error) {
@@ -416,7 +474,7 @@ export class LocalizationService {
         console.debug(`[ABP Localization Service] Locale registered: ${locale}`);
       }
       
-      this.latestLang = locale;
+      this.latestLang.value = locale;
     } catch (error) {
       console.error(`[ABP Localization Service] Failed to register locale ${locale}:`, error);
     }
@@ -520,21 +578,19 @@ export class LocalizationService {
       return;
     }
 
-    const localizationMap = new Map(this.uiLocalizations.value);
-
     localizations.forEach(loc => {
-      const cultureMap = localizationMap.get(loc.culture) || new Map<string, Record<string, string>>();
+      let cultureMap = this.uiLocalizations.get(loc.culture);
+      if (!cultureMap) {
+        cultureMap = new Map<string, Record<string, string>>();
+        this.uiLocalizations.set(loc.culture, cultureMap);
+      }
 
       loc.resources.forEach(res => {
-        const existing = cultureMap.get(res.resourceName) || {};
+        const existing: Record<string, string> = cultureMap!.get(res.resourceName) || {};
         const merged = { ...existing, ...res.texts };
-        cultureMap.set(res.resourceName, merged);
+        cultureMap!.set(res.resourceName, merged);
       });
-
-      localizationMap.set(loc.culture, cultureMap);
     });
-
-    this.uiLocalizations.value = localizationMap;
   }
 
   // ---------------------------------------------------------------------------
@@ -602,8 +658,52 @@ export class LocalizationService {
    */
   get(key: string | LocalizationWithDefault, ...interpolateParams: string[]): ComputedRef<string> {
     return computed(() => {
-      const state = this.configState.getAll();
+      // ✅ 直接访问 reactive 对象，Vue 会自动追踪变化
+      const state = this.configState.getAll$();
       return this.getLocalization(state, key, ...interpolateParams);
+    });
+  }
+
+  /**
+   * 本地化文本（异步，响应式）
+   * 
+   * 【功能说明】
+   * 返回一个 ComputedRef，当语言或本地化数据变化时自动更新
+   * 
+   * @param key - 本地化键（格式：'ResourceName::Key'）
+   * @param interpolateParams - 插值参数
+   * @returns ComputedRef<string> - 响应式的本地化文本
+   * 
+   * @example
+   * ```typescript
+   * const text = localizationService.get$('MyResource::WelcomeMessage');
+   * 
+   * // 在模板中使用
+   * <template>
+   *   <div>{{ text.value }}</div>
+   * </template>
+   * ```
+   */
+  get$(key: string | LocalizationWithDefault, ...interpolateParams: string[]): ComputedRef<string> {
+    return computed(() => {
+      // ✅ 直接访问 reactive 对象，Vue 会自动追踪变化
+      const state = this.configState.getAll$();
+      
+      console.log('[ABP Localization Debug] 🔍 get$ 被调用:', {
+        key: typeof key === 'string' ? key : key.key,
+        configStateHasLocalization: !!state.localization,
+        localizationsSize: this.localizations.size,
+      });
+      
+      const result = this.getLocalization(state, key, ...interpolateParams);
+      
+      console.log('[ABP Localization Debug] 📤 get$ 返回结果:', {
+        key: typeof key === 'string' ? key : key.key,
+        resultLength: result.length,
+        resultPreview: result.substring(0, 30),
+      });
+      
+      return result;
     });
   }
 
@@ -630,7 +730,7 @@ export class LocalizationService {
    */
   getResource$(resourceName: string): ComputedRef<Record<string, string> | undefined> {
     return computed(() => {
-      return this.localizations.value.get(resourceName);
+      return this.localizations.get(resourceName);
     });
   }
 
@@ -700,7 +800,7 @@ export class LocalizationService {
    * ```
    */
   getResource(resourceName: string): Record<string, string> | undefined {
-    return this.localizations.value.get(resourceName);
+    return this.localizations.get(resourceName);
   }
 
   // ---------------------------------------------------------------------------
@@ -727,6 +827,30 @@ export class LocalizationService {
     return computed(() => {
       const localization = this.configState.getOne('localization');
       const localizer = createLocalizer(localization);
+      return localizer(resourceName, key, defaultValue);
+    });
+  }
+
+  /**
+   * 本地化文本（异步，支持默认值）
+   * 
+   * 【功能说明】
+   * 使用 createLocalizer 进行本地化，支持更灵活的默认值处理
+   * 
+   * @param resourceName - 资源名称
+   * @param key - 本地化键
+   * @param defaultValue - 默认值（找不到时返回）
+   * @returns ComputedRef<string | null> - 响应式的本地化文本
+   * 
+   * @example
+   * ```typescript
+   * const text = localizationService.localize$('MyResource', 'Welcome', '默认欢迎');
+   * ```
+   */
+  localize$(resourceName: string, key: string, defaultValue: string): ComputedRef<string | null> {
+    return computed(() => {
+      const state = this.configState.getAll$();
+      const localizer = createLocalizer(state.localization);
       return localizer(resourceName, key, defaultValue);
     });
   }
@@ -853,6 +977,7 @@ export class LocalizationService {
 
     // 处理空键
     if (!key) {
+      console.log('[ABP Localization Debug] ⚠️ 空键，返回默认值');
       return defaultValue;
     }
 
@@ -865,17 +990,9 @@ export class LocalizationService {
     // 解析键格式
     const keys = key.split('::') as string[];
     
-    // 开发环境警告
-    const warn = (message: string) => {
-      // 简单判断是否为开发环境
-      if (typeof window !== 'undefined' && window.location?.hostname === 'localhost') {
-        console.warn(`[ABP Localization Service] ${message}`);
-      }
-    };
-
     // 检查分隔符
     if (keys.length < 2) {
-      warn('The localization source separator (::) not found.');
+      console.warn(`[ABP Localization Debug] ⚠️ 缺少分隔符 :: ，键: ${key}`);
       return defaultValue || (key as string);
     }
 
@@ -895,22 +1012,52 @@ export class LocalizationService {
 
     // 检查资源名称
     if (!sourceName) {
-      warn(
-        'Localization source name is not specified and the defaultResourceName was not defined!'
+      console.warn(
+        '[ABP Localization Debug] ⚠️ 未指定本地化源名称且未定义 defaultResourceName!'
       );
       return defaultValue || sourceKey;
     }
 
-    // 查找资源
-    const source = this.localizations.value.get(sourceName);
-    if (!source) {
-      warn(`Could not find localization source: ${sourceName}`);
-      return defaultValue || sourceKey;
-    }
+    // 优先从 store 的 localization.resources 中读取（避免与 merge 的 race）
+    const storeResourceTexts = state.localization?.resources?.[sourceName]?.texts;
+    const source = this.localizations.get(sourceName);
+    let localization: any = undefined;
+    if (storeResourceTexts && typeof storeResourceTexts[sourceKey] !== 'undefined') {
+      localization = storeResourceTexts[sourceKey];
+    } else {
+      // 回退到 service 内部合并的 localizations
+      if (!source) {
+        console.warn(`[ABP Localization Debug] ❌ 未找到资源: ${sourceName}`);
+        console.log('[ABP Localization Debug] 📋 当前可用资源:', Array.from(this.localizations.keys()).slice(0, 10));
+        return defaultValue || sourceKey;
+      }
 
-    // 查找文本
-    let localization = source[sourceKey];
+      // 查找文本
+      localization = source[sourceKey];
+    }
+    // 调试对比：打印 service 内部 source 与 store 中的资源对比（帮助定位语言覆盖问题）
+    try {
+      const effectiveSource = storeResourceTexts
+        ? {
+            ...storeResourceTexts,
+            ...this.uiLocalizations.get(this.sessionState.getLanguage())?.get(sourceName),
+          }
+        : source;
+
+      console.log('[ABP Localization Debug] 🔬 对比 source 与 store:', {
+        requested: `${sourceName}::${sourceKey}`,
+        effectiveSourceValue: effectiveSource ? effectiveSource[sourceKey] : undefined,
+        serviceSourceValue: source ? source[sourceKey] : undefined,
+        serviceLocalizationsEntry: source,
+        storeResourceValue: storeResourceTexts?.[sourceKey],
+        currentLangFromSession: this.sessionState.getLanguage(),
+      });
+    } catch (err) {
+      console.warn('[ABP Localization Debug] ⚠️ 对比日志失败', err);
+    }
     if (typeof localization === 'undefined') {
+      console.warn(`[ABP Localization Debug] ⚠️ 未找到键: ${sourceName}::${sourceKey}`);
+      console.log('[ABP Localization Debug] 📋 该资源的键示例:', source ? Object.keys(source).slice(0, 5) : []);
       return defaultValue || sourceKey;
     }
 
@@ -927,7 +1074,12 @@ export class LocalizationService {
       localization = '';
     }
 
-    return localization || defaultValue || (key as string);
+    console.log('[ABP Localization Debug] ✅ 成功获取:', {
+      key: `${sourceName}::${sourceKey}`,
+      value: localization?.substring(0, 50), // 只显示前50个字符
+    });
+
+    return localization || defaultValue || sourceKey;
   }
 }
 
@@ -1041,8 +1193,8 @@ let instance: LocalizationService | null = null;
  * 
  * 【初始化选项】
  * - registerLocaleFn: 区域设置注册函数（可选）
- *   - 用于动态加载区域数据（日期、货币格式等）
- *   - 在 Vue 中通常不需要，除非使用了需要区域数据的库
+   *   - 用于动态加载区域数据（日期、货币格式等）
+   *   - 在 Vue 中通常不需要，除非使用了需要区域数据的库
  * 
  * @param options - 初始化选项（可选）
  * @returns LocalizationService - 单例服务实例
