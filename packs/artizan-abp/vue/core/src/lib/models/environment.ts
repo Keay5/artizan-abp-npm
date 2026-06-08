@@ -105,6 +105,7 @@ export interface Impersonation {
 export interface OAuthConfig {
   issuer?: string;
   clientId?: string;
+  dummyClientSecret?: string;
   scope?: string;
   responseType?: string;
   redirectUri?: string;
