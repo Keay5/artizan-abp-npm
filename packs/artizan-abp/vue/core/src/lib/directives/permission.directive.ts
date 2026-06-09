@@ -178,7 +178,7 @@ import { usePermissionService } from '../services/permission';
  * // 如果需要完全移除元素，建议使用 v-if + 计算属性
  * ```
  */
-export const vPermission: Directive = {
+export const permissionDirective: Directive = {
   /**
    * 指令挂载时执行
    * 
@@ -316,4 +316,4 @@ function updateElementVisibility(el: HTMLElement, granted: boolean): void {
   }
 }
 
-export default vPermission;
+export default permissionDirective;

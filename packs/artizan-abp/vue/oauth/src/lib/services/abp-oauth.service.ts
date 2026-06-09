@@ -1,5 +1,5 @@
 import type { LocationQuery } from 'vue-router';
-import { UserManager, User, UserProfile, UserManagerSettings } from 'oidc-client-ts';
+import { UserManager, User, UserProfile, UserManagerSettings, WebStorageStateStore  } from 'oidc-client-ts';
 import { useEnvironmentService, useConfigStateService } from '@artizan-abp/vue.core';
 import type { IAuthService, LoginParams, AbpAuthResponse } from '@artizan-abp/vue.core';
 import { useRememberMeService } from './remember-me.service';
@@ -85,11 +85,11 @@ export class AbpOAuthService implements IAuthService {
    * 【执行时机】main.ts 中调用，确保环境配置已就绪
    */
   async init(): Promise<void> {
-    if (this.isInitialized) {
+    if (this.isInitialized && this.currentUser) {
       console.debug('[ABP OAuth] 服务已初始化，跳过重复初始化');
       return;
     }
-
+    
     try {
       // 1️⃣ 创建 UserManager 实例
       this.userManager = this.createUserManager();
@@ -413,8 +413,15 @@ export class AbpOAuthService implements IAuthService {
       silent_redirect_uri: `${window.location.origin}/auth/silent-renew`,
       automaticSilentRenew: false, // 手动控制刷新，更灵活
       loadUserInfo: true,
-      monitorSession: true, // 监听跨标签页登录状态变化
     };
+
+    if (this.isBrowser) {
+      // 使用 localStorage 存储状态，确保多标签页可共享状态
+      // 默认的 sessionStorage 不支持跨标签页共享状态
+      settings.monitorSession = true;  // 监听跨标签页登录状态变化
+      settings.userStore = new WebStorageStateStore({ store: window.localStorage });
+      settings.stateStore = new WebStorageStateStore({ store: window.localStorage });
+    }
 
     return new UserManager(settings);
   }
@@ -586,6 +593,10 @@ export class AbpOAuthService implements IAuthService {
   }
 
   // #endregion
+
+    private get isBrowser(): boolean {
+    return typeof window !== 'undefined';
+  }
 }
 
 // #region 单例导出（符合 Vue3 组合式 API 规范）

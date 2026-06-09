@@ -204,14 +204,14 @@ export class LocalizationService {
    * @example
    * ```typescript
    * <template>
-   *   <div>当前语言: {{ currentLang.value }}</div>
+   *   <div>当前语言: {{ currentLang$ }}</div>
    * </template>
    * 
    * <script setup lang="ts">
    * import { useLocalizationService } from '@artizan-abp/vue.core';
    * 
    * const localizationService = useLocalizationService();
-   * const currentLang = localizationService.currentLang$;
+   * const currentLang$ = localizationService.currentLang$;
    * </script>
    * ```
    */
@@ -272,15 +272,15 @@ export class LocalizationService {
    * 监听 ConfigState 中的本地化数据变化，合并 UI 和后端资源
    */
   private initLocalizationValues(): void {
-    console.log('[ABP Localization Debug] 🔧 开始初始化本地化监听...');
+    //console.log('[ABP Localization Debug] 🔧 开始初始化本地化监听...');
     
     // ✅ 关键修复：直接监听 getAll$()，确保能追踪到 patch 操作
-    const allConfig$ = this.configState.getAll$();
+    // const allConfig$ = this.configState.getAll$();
 
-    console.log('[ABP Localization Debug] 📊 初始状态:', {
-      hasLocalization: !!allConfig$.localization,
-      uiLocSize: this.uiLocalizations.size || 0,
-    });
+    // console.log('[ABP Localization Debug] 📊 初始状态:', {
+    //   hasLocalization: !!allConfig$.localization,
+    //   uiLocSize: this.uiLocalizations.size || 0,
+    // });
 
     // 监听本地化配置变化
     watch(
@@ -289,13 +289,13 @@ export class LocalizationService {
         const legacyResources = newLocalization?.values;
         const remoteLocalizations = newLocalization?.resources;
 
-        console.log('[ABP Localization Debug] 🔄 Watch 触发 - localization 变化:', {
-          hasLegacy: !!legacyResources,
-          hasRemote: !!remoteLocalizations,
-          legacyKeys: legacyResources ? Object.keys(legacyResources).slice(0, 3) : [],
-          remoteKeys: remoteLocalizations ? Object.keys(remoteLocalizations).slice(0, 3) : [],
-          uiLocCount: this.uiLocalizations.size || 0,
-        });
+        // console.log('[ABP Localization Debug] 🔄 Watch 触发 - localization 变化:', {
+        //   hasLegacy: !!legacyResources,
+        //   hasRemote: !!remoteLocalizations,
+        //   legacyKeys: legacyResources ? Object.keys(legacyResources).slice(0, 3) : [],
+        //   remoteKeys: remoteLocalizations ? Object.keys(remoteLocalizations).slice(0, 3) : [],
+        //   uiLocCount: this.uiLocalizations.size || 0,
+        // });
 
         // ✅ 空值保护：只有当至少有一个数据源有值时才合并
         if (!legacyResources && !remoteLocalizations && this.uiLocalizations.size === 0) {
@@ -310,15 +310,15 @@ export class LocalizationService {
           remoteLocalizations
         );
         
-        console.log('[ABP Localization Debug] ✅ 合并完成:', {
-          totalResources: this.localizations.size,
-          resourceKeys: Array.from(this.localizations.keys()).slice(0, 5),
-        });
+        // console.log('[ABP Localization Debug] ✅ 合并完成:', {
+        //   totalResources: this.localizations.size,
+        //   resourceKeys: Array.from(this.localizations.keys()),//.slice(0, 5),
+        // });
       },
       { deep: true, immediate: true }
     );
     
-    console.log('[ABP Localization Debug] ✅ 本地化监听设置完成');
+    //console.log('[ABP Localization Debug] ✅ 本地化监听设置完成');
   }
 
   /**
@@ -343,21 +343,21 @@ export class LocalizationService {
     // 获取当前语言的 UI 本地化资源
     const uiResources = uiLocalizations.get(currentLang) || new Map();
 
-    console.log('[ABP Localization Debug] 🔄 开始合并本地化资源...', {
-      lang: currentLang,
-      uiSize: uiResources.size,
-      hasLegacy: !!legacyResources,
-      hasRemote: !!remoteLocalizations,
-    });
+    // console.log('[ABP Localization Debug] 🔄 开始合并本地化资源...', {
+    //   lang: currentLang,
+    //   uiSize: uiResources.size,
+    //   hasLegacy: !!legacyResources,
+    //   hasRemote: !!remoteLocalizations,
+    // });
 
     const merged = new Map<string, Record<string, string>>();
 
     // 1. 合并后端 Legacy 格式（values）
     if (legacyResources) {
-      console.log('[ABP Localization Debug] 📦 处理 Legacy 格式:', {
-        resourceCount: Object.keys(legacyResources).length,
-        sampleKeys: Object.keys(legacyResources).slice(0, 3),
-      });
+      // console.log('[ABP Localization Debug] 📦 处理 Legacy 格式:', {
+      //   resourceCount: Object.keys(legacyResources).length,
+      //   sampleKeys: Object.keys(legacyResources).slice(0, 3),
+      // });
 
       for (const [resourceName, values] of Object.entries(legacyResources)) {
         merged.set(resourceName, { ...values });
@@ -366,10 +366,10 @@ export class LocalizationService {
 
     // 2. 合并后端 Remote 格式（resources）
     if (remoteLocalizations) {
-      console.log('[ABP Localization Debug] 📦 处理 Remote 格式:', {
-        resourceCount: Object.keys(remoteLocalizations).length,
-        sampleKeys: Object.keys(remoteLocalizations).slice(0, 3),
-      });
+      // console.log('[ABP Localization Debug] 📦 处理 Remote 格式:', {
+      //   resourceCount: Object.keys(remoteLocalizations).length,
+      //   sampleKeys: Object.keys(remoteLocalizations).slice(0, 3),
+      // });
 
       for (const [resourceName, resource] of Object.entries(remoteLocalizations)) {
         const existing = merged.get(resourceName) || {};
@@ -381,10 +381,10 @@ export class LocalizationService {
     }
 
     // 3. 合并 UI 贡献的本地化（最高优先级）
-    console.log('[ABP Localization Debug] 📦 处理 UI 贡献:', {
-      uiResourceCount: uiResources.size,
-      uiSampleKeys: Array.from(uiResources.keys()).slice(0, 3),
-    });
+    // console.log('[ABP Localization Debug] 📦 处理 UI 贡献:', {
+    //   uiResourceCount: uiResources.size,
+    //   uiSampleKeys: Array.from(uiResources.keys()).slice(0, 3),
+    // });
 
     uiResources.forEach((texts, resourceName) => {
       const existing = merged.get(resourceName) || {};
@@ -398,10 +398,10 @@ export class LocalizationService {
       this.localizations.set(key, value);
     });
 
-    console.log('[ABP Localization Debug] ✅ 合并完成:', {
-      totalResources: this.localizations.size,
-      finalKeys: Array.from(this.localizations.keys()).slice(0, 5),
-    });
+    // console.log('[ABP Localization Debug] ✅ 合并完成:', {
+    //   totalResources: this.localizations.size,
+    //   finalKeys: Array.from(this.localizations.keys())//.slice(0, 5),
+    // });
   }
 
   /**
@@ -689,19 +689,19 @@ export class LocalizationService {
       // ✅ 直接访问 reactive 对象，Vue 会自动追踪变化
       const state = this.configState.getAll$();
       
-      console.log('[ABP Localization Debug] 🔍 get$ 被调用:', {
-        key: typeof key === 'string' ? key : key.key,
-        configStateHasLocalization: !!state.localization,
-        localizationsSize: this.localizations.size,
-      });
+      // console.log('[ABP Localization Debug] 🔍 get$ 被调用:', {
+      //   key: typeof key === 'string' ? key : key.key,
+      //   configStateHasLocalization: !!state.localization,
+      //   localizationsSize: this.localizations.size,
+      // });
       
       const result = this.getLocalization(state, key, ...interpolateParams);
       
-      console.log('[ABP Localization Debug] 📤 get$ 返回结果:', {
-        key: typeof key === 'string' ? key : key.key,
-        resultLength: result.length,
-        resultPreview: result.substring(0, 30),
-      });
+      // console.log('[ABP Localization Debug] 📤 get$ 返回结果:', {
+      //   key: typeof key === 'string' ? key : key.key,
+      //   resultLength: result.length,
+      //   resultPreview: result.substring(0, 30),
+      // });
       
       return result;
     });
@@ -977,7 +977,7 @@ export class LocalizationService {
 
     // 处理空键
     if (!key) {
-      console.log('[ABP Localization Debug] ⚠️ 空键，返回默认值');
+      //console.log('[ABP Localization Debug] ⚠️ 空键，返回默认值');
       return defaultValue;
     }
 
@@ -992,7 +992,7 @@ export class LocalizationService {
     
     // 检查分隔符
     if (keys.length < 2) {
-      console.warn(`[ABP Localization Debug] ⚠️ 缺少分隔符 :: ，键: ${key}`);
+      //console.warn(`[ABP Localization Debug] ⚠️ 缺少分隔符 :: ，键: ${key}`);
       return defaultValue || (key as string);
     }
 
@@ -1028,36 +1028,38 @@ export class LocalizationService {
       // 回退到 service 内部合并的 localizations
       if (!source) {
         console.warn(`[ABP Localization Debug] ❌ 未找到资源: ${sourceName}`);
-        console.log('[ABP Localization Debug] 📋 当前可用资源:', Array.from(this.localizations.keys()).slice(0, 10));
+        console.warn('[ABP Localization Debug] 📋 当前可用资源:', Array.from(this.localizations.keys()).slice(0, 10));
         return defaultValue || sourceKey;
       }
 
       // 查找文本
       localization = source[sourceKey];
     }
-    // 调试对比：打印 service 内部 source 与 store 中的资源对比（帮助定位语言覆盖问题）
-    try {
-      const effectiveSource = storeResourceTexts
-        ? {
-            ...storeResourceTexts,
-            ...this.uiLocalizations.get(this.sessionState.getLanguage())?.get(sourceName),
-          }
-        : source;
 
-      console.log('[ABP Localization Debug] 🔬 对比 source 与 store:', {
-        requested: `${sourceName}::${sourceKey}`,
-        effectiveSourceValue: effectiveSource ? effectiveSource[sourceKey] : undefined,
-        serviceSourceValue: source ? source[sourceKey] : undefined,
-        serviceLocalizationsEntry: source,
-        storeResourceValue: storeResourceTexts?.[sourceKey],
-        currentLangFromSession: this.sessionState.getLanguage(),
-      });
-    } catch (err) {
-      console.warn('[ABP Localization Debug] ⚠️ 对比日志失败', err);
-    }
+    // // 调试对比：打印 service 内部 source 与 store 中的资源对比（帮助定位语言覆盖问题）
+    // try {
+    //   const effectiveSource = storeResourceTexts
+    //     ? {
+    //         ...storeResourceTexts,
+    //         ...this.uiLocalizations.get(this.sessionState.getLanguage())?.get(sourceName),
+    //       }
+    //     : source;
+
+    //   console.log('[ABP Localization Debug] 🔬 对比 source 与 store:', {
+    //     requested: `${sourceName}::${sourceKey}`,
+    //     effectiveSourceValue: effectiveSource ? effectiveSource[sourceKey] : undefined,
+    //     serviceSourceValue: source ? source[sourceKey] : undefined,
+    //     serviceLocalizationsEntry: source,
+    //     storeResourceValue: storeResourceTexts?.[sourceKey],
+    //     currentLangFromSession: this.sessionState.getLanguage(),
+    //   });
+    // } catch (err) {
+    //   console.warn('[ABP Localization Debug] ⚠️ 对比日志失败', err);
+    // }
+
     if (typeof localization === 'undefined') {
       console.warn(`[ABP Localization Debug] ⚠️ 未找到键: ${sourceName}::${sourceKey}`);
-      console.log('[ABP Localization Debug] 📋 该资源的键示例:', source ? Object.keys(source).slice(0, 5) : []);
+      console.warn('[ABP Localization Debug] 📋 该资源的键示例:', source ? Object.keys(source).slice(0, 5) : []);
       return defaultValue || sourceKey;
     }
 
@@ -1074,10 +1076,10 @@ export class LocalizationService {
       localization = '';
     }
 
-    console.log('[ABP Localization Debug] ✅ 成功获取:', {
-      key: `${sourceName}::${sourceKey}`,
-      value: localization?.substring(0, 50), // 只显示前50个字符
-    });
+    // console.log('[ABP Localization Debug] ✅ 成功获取:', {
+    //   key: `${sourceName}::${sourceKey}`,
+    //   value: localization?.substring(0, 50), // 只显示前50个字符
+    // });
 
     return localization || defaultValue || sourceKey;
   }

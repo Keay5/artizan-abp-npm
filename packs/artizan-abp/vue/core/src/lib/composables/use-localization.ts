@@ -24,7 +24,7 @@ import type { LocalizationWithDefault } from '../models/localization';
  *
  * @example
  * // 1. 基础用法（指定默认资源）
- * const { t, t$, currentLang, changeLanguage } = useLocalization('MyResource');
+ * const { t, t$, currentLang, currentLang$, changeLanguage } = useLocalization('MyResource');
  *
  * // 2. 无默认资源（需手动写 ::）
  * const { t } = useLocalization();
@@ -41,7 +41,7 @@ export function useLocalization(defaultResourceName?: string) {
    * 当前语言（响应式计算属性）
    * 语言切换后自动更新，可直接在模板/脚本中使用
    */
-  const currentLang = computed(() => localizationService.currentLang);
+  const currentLang$ = localizationService.currentLang$ //computed(() => localizationService.currentLang);
 
   //----------------------------------------------------------------------------
   // 语言管理
@@ -76,12 +76,12 @@ export function useLocalization(defaultResourceName?: string) {
    * stopWatch();
    */
   const onLanguageChange = (callback: (newLang: string, oldLang: string) => void) => {
-    let oldLang = currentLang.value;
+    let oldLang = currentLang$.value;
 
     return watch(
       localizationService.languageChange$,
       (newLang: string) => {
-        console.log('[ABP Localization Debug] 🔄 语言切换:', { from: oldLang, to: newLang });
+        // console.log('[ABP Localization Debug] 🔄 语言切换:', { from: oldLang, to: newLang });
         callback(newLang, oldLang);
         oldLang = newLang;
       }
@@ -194,8 +194,8 @@ export function useLocalization(defaultResourceName?: string) {
    */
   const tFallback$ = (keys: string[], defaultValue: string) => {
     return computed(() => {
+      currentLang$;
       // ✅ 依赖 localizations$（现在是 reactive Map），确保语言切换时更新
-      currentLang.value;
       localizationService.localizations$;
       
       return tFallback(keys, defaultValue);
@@ -238,8 +238,12 @@ export function useLocalization(defaultResourceName?: string) {
   //----------------------------------------------------------------------------
   return {
     t,                // 同步翻译
+    l: t,             // 同步翻译（别名）
     t$,               // 响应式翻译
-    currentLang,      // 当前语言（响应式）
+    l$: t$,           // 响应式翻译（别名）
+    L: t$,            // 响应式翻译（大写别名）
+    currentLang: currentLang$.value, // 当前语言（非响应式）
+    currentLang$,      // 当前语言（响应式）
     changeLanguage,   // 切换语言
     onLanguageChange, // 监听语言变化
     getResource,      // 获取资源（同步）

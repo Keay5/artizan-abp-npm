@@ -1,4 +1,4 @@
-import type { AxiosRequestConfig } from "axios";
+import type { AxiosRequestConfig, InternalAxiosRequestConfig  } from "axios";
 import type { HttpRequestConfig } from  "@artizan-abp/vue.core";
 import { useHttpService, useSessionStateService } from "@artizan-abp/vue.core";
 import { useAbpAuthService } from "../services/abp-oauth.service";
@@ -13,7 +13,7 @@ export class HttpServiceOAuthInterceptor {
   register(): void {
     // 直接给当前单例的 internalHttp 实例添加拦截器
     this.httpService['internalHttp'].interceptors.request.use(
-      (config: AxiosRequestConfig) => {
+      (config: InternalAxiosRequestConfig) => {
         // 强转成你项目的 HttpRequestConfig，正确读取 skipAddingHeader
         const reqConfig = config as HttpRequestConfig;
 
@@ -22,14 +22,13 @@ export class HttpServiceOAuthInterceptor {
           return config;
         }
 
-        // ✅ 安全处理 headers，解决 undefined 类型报错
-        const existingHeaders = config.headers ?? {};
+        // 正确用法：AxiosHeaders 是类，用 set() / has() 操作，不能直接展开覆盖
+        const additionalHeaders = this.getAdditionalHeaders(config.headers);
 
-        // ✅ 合并头信息（类型安全）
-        config.headers = {
-          ...existingHeaders,
-          ...this.getAdditionalHeaders(existingHeaders),
-        };
+        // 批量追加请求头（安全、不报错）
+        Object.entries(additionalHeaders).forEach(([key, value]) => {
+          config.headers.set(key, value);
+        });
 
         return config;
       }

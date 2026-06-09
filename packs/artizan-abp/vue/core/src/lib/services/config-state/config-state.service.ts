@@ -187,7 +187,7 @@ export class ConfigStateService {
    * @param lang - 目标语言的文化名称（如 'zh-Hans', 'en', 'tr'）
    */
   async refreshLocalization(lang: string): Promise<void> {
-    console.log('[ABP Localization Debug] 🌍 开始刷新语言:', lang);
+    //console.log('[ABP Localization Debug] 🌍 开始刷新语言:', lang);
     
     this.loadingRef.value = true;
 
@@ -197,11 +197,11 @@ export class ConfigStateService {
         onlyDynamics: false,
       });
 
-      console.log('[ABP Localization Debug] 📥 后端返回的本地化数据:', {
-        hasResources: !!localization.resources,
-        resourcesCount: Object.keys(localization.resources || {}).length,
-        sampleKeys: Object.keys(localization.resources || {}).slice(0, 3),
-      });
+      // console.log('[ABP Localization Debug] 📥 后端返回的本地化数据:', {
+      //   hasResources: !!localization.resources,
+      //   resourcesCount: Object.keys(localization.resources || {}).length,
+      //   sampleKeys: Object.keys(localization.resources || {}).slice(0, 3),
+      // });
 
       const envLocalization = this.environmentService.environment?.localization;
       const currentLocalization = this.store.state.localization;
@@ -216,41 +216,41 @@ export class ConfigStateService {
         } as ApplicationLocalizationConfigurationDto,
       });
 
-      // 调试：打印后端返回的本地化资源 sample，避免硬编码特定资源名
-      try {
-        const resourceNames = Object.keys(localization.resources || {});
-        const sampleResourceName = resourceNames.length
-          ? resourceNames[0]
-          : undefined;
-        const sampleResource = sampleResourceName
-          ? localization.resources?.[sampleResourceName]
-          : undefined;
-        const sampleTextKey = sampleResource
-          ? Object.keys(sampleResource.texts || {})[0]
-          : undefined;
+      // // 调试：打印后端返回的本地化资源 sample，避免硬编码特定资源名
+      // try {
+      //   const resourceNames = Object.keys(localization.resources || {});
+      //   const sampleResourceName = resourceNames.length
+      //     ? resourceNames[1]
+      //     : undefined;
+      //   const sampleResource = sampleResourceName
+      //     ? localization.resources?.[sampleResourceName]
+      //     : undefined;
+      //   const sampleTextKey = sampleResource
+      //     ? Object.keys(sampleResource.texts || {})[0]
+      //     : undefined;
 
-        console.log('[ABP Localization Debug] 🔎 Localization resource sample:', {
-          requestedLang: lang,
-          sampleResourceName,
-          sampleTextKey,
-          sampleTexts: sampleResource ? Object.keys(sampleResource.texts || {}).slice(0, 10) : [],
-          sampleTextValue: sampleResource ? sampleResource.texts?.[sampleTextKey || ''] : undefined,
-        });
-      } catch (err) {
-        console.warn('[ABP Localization Debug] ⚠️ 打印 localization 资源 sample 失败', err);
-      }
+      //   console.log('[ABP Localization Debug] 🔎 Localization resource sample:', {
+      //     requestedLang: lang,
+      //     sampleResourceName,
+      //     sampleTextKey,
+      //     sampleTexts: sampleResource ? Object.keys(sampleResource.texts || {}).slice(0, 10) : [],
+      //     sampleTextValue: sampleResource ? sampleResource.texts?.[sampleTextKey || ''] : undefined,
+      //   });
+      // } catch (err) {
+      //   console.warn('[ABP Localization Debug] ⚠️ 打印 localization 资源 sample 失败', err);
+      // }
 
-      console.log('[ABP Localization Debug] ✅ Store 已更新:', {
-        newLang: lang,
-        storeHasLocalization: !!this.store.state.localization,
-        storeResourcesCount: Object.keys(this.store.state.localization?.resources || {}).length,
-      });
+      // console.log('[ABP Localization Debug] ✅ Store 已更新:', {
+      //   newLang: lang,
+      //   storeHasLocalization: !!this.store.state.localization,
+      //   storeResourcesCount: Object.keys(this.store.state.localization?.resources || {}).length,
+      // });
     } catch (error) {
       console.error('[ABP Localization Debug] ❌ 刷新语言失败:', error);
       throw error;
     } finally {
       this.loadingRef.value = false;
-      console.log('[ABP Localization Debug] 🏁 语言刷新完成');
+      // console.log('[ABP Localization Debug] 🏁 语言刷新完成');
     }
   }
 

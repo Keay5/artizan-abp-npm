@@ -35,6 +35,9 @@ export interface Environment {
   /** 远程动态配置 */
   remoteEnv?: RemoteEnv;
 
+  /** 应用是否在 SSR 环境下启动 */
+  appstartedWithSSR?: boolean;
+
   /** 允许扩展任意自定义配置 */
   [key: string]: unknown;
 }
